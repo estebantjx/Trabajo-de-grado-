@@ -1,4 +1,15 @@
+"""Lógica de negocio de la plataforma: cálculo de la zona 2 y validaciones.
 
+Fórmula de Karvonen:
+    FC objetivo = (FCmáx - FCreposo) x %intensidad + FCreposo
+    FCmáx       = 220 - edad
+
+La zona 2 se define como el 60 %-70 % de la reserva de frecuencia cardíaca
+(Tabla 4 del documento de la Entrega 1).
+
+Todo el cálculo usa números enteros para evitar errores de redondeo con
+decimales (por ejemplo, 150,5 siempre se redondea a 151, con 0,5 hacia arriba).
+"""
 from datetime import date
 
 PCT_INFERIOR = 60  # % de la reserva de FC donde empieza la zona 2
@@ -66,6 +77,41 @@ def clasificar_sesion(fc_promedio, zona2_inferior, zona2_superior):
     if fc_promedio > zona2_superior:
         return "encima"
     return "dentro"
+
+
+# ------------------------------------------------------------------ resumen
+def resumir_sesiones(sesiones):
+    """Calcula los indicadores del tablero a partir de una lista de sesiones.
+
+    Cada sesión es un diccionario como el que devuelve `Sesion.to_dict()`
+    (usa `fecha`, `duracion_min`, `minutos_zona2` y `estado_zona`).
+    El porcentaje global solo considera las sesiones con minutos en zona 2 registrados.
+    """
+    conteo = {"dentro": 0, "debajo": 0, "encima": 0}
+    por_semana = {}
+    minutos_total = 0
+    min_z2_total = 0
+    min_con_dato = 0
+    for s in sesiones:
+        conteo[s["estado_zona"]] += 1
+        minutos_total += s["duracion_min"]
+        anio, semana, _ = date.fromisoformat(s["fecha"]).isocalendar()
+        clave = f"{anio}-S{semana:02d}"
+        por_semana[clave] = por_semana.get(clave, 0) + s["duracion_min"]
+        if s["minutos_zona2"] is not None:
+            min_z2_total += s["minutos_zona2"]
+            min_con_dato += s["duracion_min"]
+
+    total = len(sesiones)
+    return {
+        "total_sesiones": total,
+        "minutos_totales": minutos_total,
+        "minutos_zona2": min_z2_total if min_con_dato else None,
+        "pct_tiempo_zona2": round(min_z2_total * 100 / min_con_dato, 1) if min_con_dato else None,
+        "pct_sesiones_dentro": round(conteo["dentro"] * 100 / total, 1) if total else None,
+        "conteo": conteo,
+        "minutos_por_semana": [{"semana": k, "minutos": por_semana[k]} for k in sorted(por_semana)],
+    }
 
 
 # -------------------------------------------------------------- validaciones

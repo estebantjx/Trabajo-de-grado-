@@ -1,9 +1,9 @@
-
+"""Endpoints de la API REST (prefijo /api)."""
 from datetime import date
 
 from flask import Blueprint, jsonify, request
 
-from .calculo import a_entero, calcular_zona2, validar_sesion, validar_usuario
+from .calculo import calcular_zona2, resumir_sesiones, validar_sesion, validar_usuario
 from .models import Sesion, Usuario, db
 
 api = Blueprint("api", __name__, url_prefix="/api")
@@ -80,12 +80,8 @@ def registrar_sesion(usuario_id):
     return jsonify(sesion.to_dict()), 201
 
 
-@api.get("/usuarios/<int:usuario_id>/sesiones")
-def historico(usuario_id):
-    """Histórico de sesiones; admite filtro por fechas: ?desde=AAAA-MM-DD&hasta=AAAA-MM-DD"""
-    usuario, error = _usuario_o_404(usuario_id)
-    if error:
-        return error
+def _sesiones_filtradas(usuario):
+    """Sesiones del usuario ordenadas por fecha; admite ?desde=AAAA-MM-DD&hasta=AAAA-MM-DD."""
     consulta = Sesion.query.filter_by(usuario_id=usuario.id)
     for parametro, operador in (("desde", "__ge__"), ("hasta", "__le__")):
         texto = request.args.get(parametro)
@@ -95,8 +91,27 @@ def historico(usuario_id):
             except ValueError:
                 raise ValueError(f"El parámetro '{parametro}' debe tener formato AAAA-MM-DD.") from None
             consulta = consulta.filter(getattr(Sesion.fecha, operador)(limite))
-    sesiones = consulta.order_by(Sesion.fecha, Sesion.id).all()
+    return consulta.order_by(Sesion.fecha, Sesion.id).all()
+
+
+@api.get("/usuarios/<int:usuario_id>/sesiones")
+def historico(usuario_id):
+    """Histórico de sesiones; admite filtro por fechas: ?desde=AAAA-MM-DD&hasta=AAAA-MM-DD"""
+    usuario, error = _usuario_o_404(usuario_id)
+    if error:
+        return error
+    sesiones = _sesiones_filtradas(usuario)
     return jsonify({"usuario": usuario.to_dict(), "sesiones": [s.to_dict() for s in sesiones]})
+
+
+@api.get("/usuarios/<int:usuario_id>/resumen")
+def resumen(usuario_id):
+    """Indicadores del tablero (mismos filtros de fecha que el histórico)."""
+    usuario, error = _usuario_o_404(usuario_id)
+    if error:
+        return error
+    sesiones = [s.to_dict() for s in _sesiones_filtradas(usuario)]
+    return jsonify({"usuario": usuario.to_dict(), "resumen": resumir_sesiones(sesiones)})
 
 
 @api.delete("/usuarios/<int:usuario_id>/sesiones/<int:sesion_id>")
