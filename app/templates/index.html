@@ -84,9 +84,39 @@
       <p id="msg-sin-usuario" class="ayuda">Selecciona o registra un usuario para habilitar este formulario.</p>
     </section>
 
-    <!-- 3. Histórico -->
+    <!-- 3. Tablero -->
+    <section class="tarjeta ancha" aria-labelledby="t-tablero">
+      <h2 id="t-tablero">3. Tablero de progreso</h2>
+      <p id="vacio-tablero" class="ayuda">Registra sesiones para ver tus gráficas.</p>
+
+      <div id="contenido-tablero" hidden>
+        <ul class="indicadores" id="indicadores">
+          <li><span class="valor" id="k-sesiones">–</span><span class="etiqueta">Sesiones</span></li>
+          <li><span class="valor" id="k-minutos">–</span><span class="etiqueta">Minutos totales</span></li>
+          <li><span class="valor" id="k-dentro">–</span><span class="etiqueta">Sesiones dentro de zona 2</span></li>
+          <li><span class="valor" id="k-pct">–</span><span class="etiqueta">Tiempo en zona 2</span></li>
+        </ul>
+
+        <div class="graficas">
+          <figure class="ancha-grafica">
+            <figcaption>FC promedio por sesión y zona 2 (lpm)</figcaption>
+            <div class="lienzo"><canvas id="g-fc" role="img" aria-label="FC promedio por sesión frente a los límites de la zona 2"></canvas></div>
+          </figure>
+          <figure>
+            <figcaption>Porcentaje de cada sesión en zona 2</figcaption>
+            <div class="lienzo"><canvas id="g-pct" role="img" aria-label="Porcentaje de cada sesión dentro de la zona 2"></canvas></div>
+          </figure>
+          <figure>
+            <figcaption>Minutos de entrenamiento por semana</figcaption>
+            <div class="lienzo"><canvas id="g-semanas" role="img" aria-label="Minutos de entrenamiento por semana"></canvas></div>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Histórico -->
     <section class="tarjeta ancha" aria-labelledby="t-historico">
-      <h2 id="t-historico">3. Histórico de sesiones</h2>
+      <h2 id="t-historico">4. Histórico de sesiones</h2>
 
       <form id="form-filtro" class="filtro" novalidate>
         <div>
@@ -120,6 +150,7 @@
     </section>
   </main>
 
+  <script src="{{ url_for('static', filename='vendor/chart.umd.js') }}"></script>
   <script src="{{ url_for('static', filename='app.js') }}"></script>
 </body>
 </html>
