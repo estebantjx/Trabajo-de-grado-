@@ -71,6 +71,7 @@ async function seleccionarUsuario(id) {
   if (!usuarioActual) {
     $("panel-zona").hidden = true;
     pintarHistorico([]);
+    pintarTablero([], null, null);
     return;
   }
   await cargarHistorico();
@@ -136,15 +137,96 @@ function pintarHistorico(sesiones) {
   });
 }
 
+// --------------------------------------------------------------- tablero
+const graficas = {};
+
+function color(variable) {
+  return getComputedStyle(document.documentElement).getPropertyValue(variable).trim();
+}
+
+function dibujar(id, configuracion) {
+  if (graficas[id]) graficas[id].destroy();
+  graficas[id] = new Chart($(id), configuracion);
+}
+
+function pintarTablero(sesiones, resumen, zona) {
+  const hay = sesiones.length > 0 && typeof Chart !== "undefined";
+  $("vacio-tablero").hidden = hay;
+  $("contenido-tablero").hidden = !hay;
+  if (!hay) return;
+
+  $("k-sesiones").textContent = resumen.total_sesiones;
+  $("k-minutos").textContent = resumen.minutos_totales;
+  $("k-dentro").textContent = resumen.pct_sesiones_dentro + " %";
+  $("k-pct").textContent = resumen.pct_tiempo_zona2 === null ? "—" : resumen.pct_tiempo_zona2 + " %";
+
+  const texto = color("--suave");
+  const rejilla = color("--borde");
+  const base = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: { legend: { labels: { color: texto } } },
+    scales: {
+      x: { ticks: { color: texto }, grid: { color: rejilla } },
+      y: { ticks: { color: texto }, grid: { color: rejilla } },
+    },
+  };
+
+  const fechas = sesiones.map((s) => s.fecha);
+  dibujar("g-fc", {
+    type: "line",
+    data: {
+      labels: fechas,
+      datasets: [
+        { label: "FC promedio", data: sesiones.map((s) => s.fc_promedio), borderColor: color("--acento"),
+          backgroundColor: color("--acento"), tension: 0.2, pointRadius: 4 },
+        { label: "Límite superior zona 2", data: fechas.map(() => zona.zona2_superior),
+          borderColor: color("--encima-texto"), borderDash: [6, 4], pointRadius: 0 },
+        { label: "Límite inferior zona 2", data: fechas.map(() => zona.zona2_inferior),
+          borderColor: color("--debajo-texto"), borderDash: [6, 4], pointRadius: 0 },
+      ],
+    },
+    options: base,
+  });
+
+  dibujar("g-pct", {
+    type: "bar",
+    data: {
+      labels: fechas,
+      datasets: [{ label: "% en zona 2", data: sesiones.map((s) => s.pct_tiempo_zona2),
+                   backgroundColor: color("--acento") }],
+    },
+    options: {
+      ...base,
+      plugins: { legend: { display: false } },
+      scales: { ...base.scales, y: { ...base.scales.y, min: 0, max: 100 } },
+    },
+  });
+
+  dibujar("g-semanas", {
+    type: "bar",
+    data: {
+      labels: resumen.minutos_por_semana.map((x) => x.semana),
+      datasets: [{ label: "Minutos", data: resumen.minutos_por_semana.map((x) => x.minutos),
+                   backgroundColor: color("--acento") }],
+    },
+    options: { ...base, plugins: { legend: { display: false } } },
+  });
+}
+
 async function cargarHistorico() {
   if (!usuarioActual) return;
   const parametros = new URLSearchParams();
   if ($("f-desde").value) parametros.set("desde", $("f-desde").value);
   if ($("f-hasta").value) parametros.set("hasta", $("f-hasta").value);
   const consulta = parametros.toString() ? "?" + parametros : "";
-  const datos = await api(`/usuarios/${usuarioActual}/sesiones${consulta}`);
+  const [datos, tablero] = await Promise.all([
+    api(`/usuarios/${usuarioActual}/sesiones${consulta}`),
+    api(`/usuarios/${usuarioActual}/resumen${consulta}`),
+  ]);
   pintarZona(datos.usuario);
   pintarHistorico(datos.sesiones);
+  pintarTablero(datos.sesiones, tablero.resumen, datos.usuario.zona2);
 }
 
 async function eliminarSesion(id) {
