@@ -1,7 +1,12 @@
+"""Pruebas del cálculo de zona 2 (criterio de aceptación de la Fase 3).
 
+Los valores esperados se calcularon aparte, de forma independiente, con la fórmula de Karvonen
+(FCmáx = 220 - edad; zona 2 = 60 %-70 % de la reserva; redondeo al entero más cercano con 0,5
+hacia arriba). Los primeros 5 casos son los de la Tabla 4 del documento de la Entrega 1.
+"""
 import pytest
 
-from app.calculo import calcular_zona2, clasificar_sesion
+from app.calculo import calcular_zona2, clasificar_sesion, resumir_sesiones
 
 # (edad, fc_reposo, fc_maxima, reserva, zona2_inferior, zona2_superior)
 CASOS = [
@@ -54,3 +59,37 @@ def test_clasificacion_de_sesion():
     assert clasificar_sesion(144, 144, 157) == "dentro"   # límite inferior incluido
     assert clasificar_sesion(157, 144, 157) == "dentro"   # límite superior incluido
     assert clasificar_sesion(158, 144, 157) == "encima"
+
+
+# ------------------------------------------------------------------ resumen
+def _ses(fecha, dur, estado, min_z2=None):
+    return {"fecha": fecha, "duracion_min": dur, "estado_zona": estado, "minutos_zona2": min_z2}
+
+
+def test_resumen_sin_sesiones():
+    r = resumir_sesiones([])
+    assert r["total_sesiones"] == 0
+    assert r["pct_sesiones_dentro"] is None
+    assert r["pct_tiempo_zona2"] is None
+    assert r["minutos_por_semana"] == []
+
+
+def test_resumen_con_sesiones():
+    sesiones = [
+        _ses("2026-11-02", 60, "dentro", 45),   # semana 45
+        _ses("2026-11-04", 30, "debajo"),       # semana 45, sin minutos en zona 2
+        _ses("2026-11-10", 40, "encima", 10),   # semana 46
+        _ses("2026-11-11", 50, "dentro", 50),   # semana 46
+    ]
+    r = resumir_sesiones(sesiones)
+    assert r["total_sesiones"] == 4
+    assert r["minutos_totales"] == 180
+    assert r["conteo"] == {"dentro": 2, "debajo": 1, "encima": 1}
+    assert r["pct_sesiones_dentro"] == 50.0
+    # Solo cuentan las sesiones con dato: (45 + 10 + 50) / (60 + 40 + 50) = 70 %
+    assert r["minutos_zona2"] == 105
+    assert r["pct_tiempo_zona2"] == 70.0
+    assert r["minutos_por_semana"] == [
+        {"semana": "2026-S45", "minutos": 90},
+        {"semana": "2026-S46", "minutos": 90},
+    ]

@@ -1,3 +1,4 @@
+"""Pruebas de los endpoints de la API."""
 from datetime import date, timedelta
 
 HOY = date.today()
@@ -150,3 +151,35 @@ def test_pagina_principal(client):
     r = client.get("/")
     assert r.status_code == 200
     assert "Registrar sesión" in r.get_data(as_text=True)
+
+
+# ----------------------------------------------------------------- resumen
+def test_resumen_del_tablero(client, usuario):
+    uid = usuario["id"]
+    client.post(f"/api/usuarios/{uid}/sesiones", json=sesion_valida(fc_promedio=150, minutos_zona2=45))
+    client.post(f"/api/usuarios/{uid}/sesiones", json=sesion_valida(fc_promedio=120))
+    r = client.get(f"/api/usuarios/{uid}/resumen")
+    assert r.status_code == 200
+    datos = r.get_json()["resumen"]
+    assert datos["total_sesiones"] == 2
+    assert datos["conteo"] == {"dentro": 1, "debajo": 1, "encima": 0}
+    assert datos["pct_tiempo_zona2"] == 75.0
+
+
+def test_resumen_respeta_filtro_de_fechas(client, usuario):
+    uid = usuario["id"]
+    antigua = (HOY - timedelta(days=30)).isoformat()
+    client.post(f"/api/usuarios/{uid}/sesiones", json=sesion_valida(fecha=antigua))
+    client.post(f"/api/usuarios/{uid}/sesiones", json=sesion_valida())
+    desde = (HOY - timedelta(days=5)).isoformat()
+    r = client.get(f"/api/usuarios/{uid}/resumen?desde={desde}")
+    assert r.get_json()["resumen"]["total_sesiones"] == 1
+
+
+def test_resumen_de_usuario_inexistente(client):
+    assert client.get("/api/usuarios/999/resumen").status_code == 404
+
+
+def test_resumen_con_fecha_invalida(client, usuario):
+    r = client.get(f"/api/usuarios/{usuario['id']}/resumen?hasta=ayer")
+    assert r.status_code == 400
